@@ -1,9 +1,11 @@
 # Publishing `nombaone` to PyPI
 
-Releases are **automated**. You never build, test, or upload by hand — a GitHub
-Actions workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml))
-does all of it when you publish a GitHub Release. Your only jobs are the few
-one‑time setup items below, then a two‑step ritual per release.
+Releases are **automated and merge‑triggered**. You never build, test, tag, or
+upload by hand — a GitHub Actions workflow
+([`.github/workflows/release.yml`](.github/workflows/release.yml)) runs on every
+merge to `main`, and publishes to PyPI **only when the version number is new**.
+Your only jobs are the few one‑time setup items below, then a one‑line change per
+release.
 
 ---
 
@@ -32,20 +34,17 @@ That's it. No API tokens are ever created or stored.
 
 ## To ship a release (every time)
 
-1. **Set the version.** In [`pyproject.toml`](pyproject.toml), change the one line
-   `version = "0.1.0"` to the new number (e.g. `0.1.1` for a fix, `0.2.0` for new
-   features). Commit and push to `main`.
-2. **Publish a GitHub Release.** On the repo's *Releases* page → *Draft a new
-   release* → create a new tag **`v` + the same number** (e.g. `v0.1.1`) → write a
-   short note → **Publish release**.
+- In [`pyproject.toml`](pyproject.toml), change the one line `version = "0.1.0"`
+  to the new number (`0.1.1` for a fix, `0.2.0` for features), and merge it to
+  `main` (directly or via PR).
 
-Done. GitHub then automatically runs the tests, builds, and uploads to PyPI. Watch
-the **Release** run go green under the repo's *Actions* tab (~2 min). Within a
-minute of green, `pip install nombaone` gives everyone the new version.
+That's the whole release. On merge, GitHub runs the tests, builds, and uploads the
+new version to PyPI automatically. Watch the **Release** run go green under
+*Actions* (~2 min); within a minute of green, `pip install nombaone` serves it.
 
-> The workflow refuses to publish if the tag (`v0.1.1`) and the `pyproject.toml`
-> version (`0.1.1`) don't match, or if any test fails — so a broken or mislabelled
-> release can't reach PyPI.
+Merges that don't change the version publish nothing — the workflow sees the
+version already exists on PyPI and skips the upload. And if any test fails, nothing
+is published.
 
 ---
 
@@ -53,10 +52,10 @@ minute of green, `pip install nombaone` gives everyone the new version.
 
 Open the failed **Release** run under *Actions* and read the red step:
 
-- **"tag does not match version"** — you tagged `v0.2.0` but forgot to bump
-  `pyproject.toml` (or vice‑versa). Fix the version line, push, delete the release
-  + tag, re‑cut it.
-- **"File already exists"** — that version was already published. PyPI never lets
-  you re‑upload a number; bump to the next one and release again.
 - **A failing test/lint step** — the code is red; send the run link to engineering.
   Nothing was published.
+- **Publish step failed** — usually the one‑time PyPI *pending publisher* isn't set
+  up (or its repo/workflow fields don't match). Recheck the setup step above.
+
+> Note: you can't overwrite a version on PyPI. To fix a bad release, bump to the
+> next number and merge again — never reuse a number.

@@ -1,14 +1,21 @@
 name: Release
 
-# Publishing is fully automated: creating a GitHub Release (tag `vX.Y.Z`) builds
-# the package and pushes it to PyPI via Trusted Publishing — no tokens anywhere.
+# Publishing is automated and merge-triggered: every push to `main` runs the
+# full test gate, builds, and publishes to PyPI via Trusted Publishing (no
+# tokens). It publishes ONLY when the version in pyproject.toml is new — pushes
+# that don't change the version are a no-op (the upload is skipped). So the only
+# action needed to release is bumping `version = "…"` in a merged PR.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
   id-token: write # lets GitHub authenticate to PyPI (OIDC) — no API token needed
+
+concurrency:
+  group: release
+  cancel-in-progress: false # never interrupt an in-flight publish
 
 jobs:
   release:
@@ -24,17 +31,6 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
-      # Refuse to publish if the release tag and the package version disagree.
-      - name: Guard — tag matches package version
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          VERSION="$(grep -m1 '^version = ' pyproject.toml | sed -E 's/version = "(.*)"/\1/')"
-          echo "release tag: $TAG | pyproject version: $VERSION"
-          test "$TAG" = "$VERSION" || {
-            echo "::error::Release tag ($TAG) does not match pyproject version ($VERSION). Bump version = in pyproject.toml, commit, then re-cut the release."
-            exit 1
-          }
-
       - name: Install + full quality gate (never ship red)
         run: |
           uv sync --extra dev
@@ -49,5 +45,7 @@ jobs:
       - name: Validate distribution metadata
         run: uv tool run twine check dist/*
 
-      - name: Publish to PyPI (Trusted Publishing)
-        run: uv publish --trusted-publishing always
+      # `--check-url` compares against what's already on PyPI and skips files that
+      # exist, so an unchanged version uploads nothing and the job simply passes.
+      - name: Publish new version to PyPI (skips if already published)
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/nombaone/
