@@ -118,10 +118,10 @@ def test_request_id_falls_back_to_header() -> None:
 
 
 def test_doc_url_is_passed_through_verbatim() -> None:
-    # Pass whatever the wire says (backend may emit docs.nombaone.com).
+    # Pass whatever the wire says (backend may emit docs.nombaone.xyz).
     error = APIError.from_response(
         404,
-        {"error": {"code": "CUSTOMER_NOT_FOUND", "docUrl": "https://docs.nombaone.com/errors#x"}},
+        {"error": {"code": "CUSTOMER_NOT_FOUND", "docUrl": "https://docs.nombaone.xyz/errors#x"}},
         httpx.Headers(),
     )
-    assert error.doc_url == "https://docs.nombaone.com/errors#x"
+    assert error.doc_url == "https://docs.nombaone.xyz/errors#x"
